@@ -1,1 +1,75 @@
+-- سكريبت البطولات الاحترافي (سرعة بين 20 و 21 + Humanizer + Panic Key P لمدة 3 ثوانٍ + تفعيل عبر زر L)
+local player = game:GetService("Players").LocalPlayer
+local runService = game:GetService("RunService")
+local userInputService = game:GetService("UserInputService")
+
+local minSpeed = 19.0          -- الحد الأدنى للسرعة
+local maxSpeed = 20.5          -- الحد الأقصى للسرعة
+
+local panicHoldTime = 3        -- زمن الضغط المطلوبة بالثواني (زر P)
+local panicTimer = 0
+
+-- تنظيف أي جلسات تشغيل سابقة
+if _G.ClassicSpeedConnection then _G.ClassicSpeedConnection:Disconnect() _G.ClassicSpeedConnection = nil end
+if _G.PanicConnection then _G.PanicConnection:Disconnect() _G.PanicConnection = nil end
+
+-- 1. حلقة الحركة والـ Humanizer + فحص زر الطوارئ المطول
+_G.ClassicSpeedConnection = runService.Heartbeat:Connect(function(deltaTime)
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+    -- فحص ضغط زر P لمدة 3 ثوانٍ لإلغاء السكريبت (Panic Key)
+    if userInputService:IsKeyDown(Enum.KeyCode.P) then
+        panicTimer = panicTimer + deltaTime
+        if panicTimer >= panicHoldTime then
+            -- إيقاف ومسح السكريبت تماماً
+            if _G.ClassicSpeedConnection then
+                _G.ClassicSpeedConnection:Disconnect()
+                _G.ClassicSpeedConnection = nil
+            end
+            return
+        end
+    else
+        panicTimer = 0 -- إعادة ضبط العداد إذا تم رفع اليد قبل اكتمال الـ 3 ثوانٍ
+    end
+
+    if not root or not humanoid then return end
+
+    -- التحقق من ضغط زر L للتفعيل
+    local isLPressed = userInputService:IsKeyDown(Enum.KeyCode.L)
+
+    if isLPressed then
+        if humanoid.MoveDirection.Magnitude > 0 then
+            -- التنعيم الديناميكي (Humanizer)
+            local currentSpeed = minSpeed + math.random() * (maxSpeed - minSpeed)
+            local moveDir = humanoid.MoveDirection
+            
+            -- [التعديل 1]: فحص الجدران والزوايا لمنع الارتجاج (Raycasting)
+            local raycastParams = RaycastParams.new()
+            raycastParams.FilterDescendantsInstances = {character}
+            raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+            
+            -- فحص مسافة 2 Studs أمام اللاعب
+            local hit = workspace:Raycast(root.Position, moveDir * 2, raycastParams)
+            
+            -- تطبيق السرعة فقط إذا لم يكن هناك جدار أو زاوية تعيق الحركة
+            if not hit then
+                root.AssemblyLinearVelocity = Vector3.new(
+                    moveDir.X * currentSpeed,
+                    root.AssemblyLinearVelocity.Y,
+                    moveDir.Z * currentSpeed
+                )
+            end
+            
+            -- [التعديل 2]: تثبيت سرعة حركة الأرجل للوضع الطبيعي
+            local animator = humanoid:FindFirstChildOfClass("Animator")
+            if animator then
+                for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                    track:AdjustSpeed(1) -- يثبت الأنيميشن على السرعة الافتراضية
+                end
+            end
+        end
+    end
+end)
 
