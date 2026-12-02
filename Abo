@@ -7,10 +7,25 @@ local maxSpeed = 20.5          -- الحد الأقصى للسرعة
 
 local panicHoldTime = 3        -- زمن الضغط المطلوبة بالثواني (زر P)
 local panicTimer = 0
+local isL2Held = false
 
 -- تنظيف أي جلسات تشغيل سابقة
 if _G.ClassicSpeedConnection then _G.ClassicSpeedConnection:Disconnect() _G.ClassicSpeedConnection = nil end
 if _G.PanicConnection then _G.PanicConnection:Disconnect() _G.PanicConnection = nil end
+if _G.L2BeganConnection then _G.L2BeganConnection:Disconnect() _G.L2BeganConnection = nil end
+if _G.L2EndedConnection then _G.L2EndedConnection:Disconnect() _G.L2EndedConnection = nil end
+
+_G.L2BeganConnection = userInputService.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.ButtonL2 then
+        isL2Held = true
+    end
+end)
+
+_G.L2EndedConnection = userInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.ButtonL2 then
+        isL2Held = false
+    end
+end)
 
 -- 1. حلقة الحركة والـ Humanizer + فحص زر الطوارئ المطول
 _G.ClassicSpeedConnection = runService.Heartbeat:Connect(function(deltaTime)
@@ -27,6 +42,14 @@ _G.ClassicSpeedConnection = runService.Heartbeat:Connect(function(deltaTime)
                 _G.ClassicSpeedConnection:Disconnect()
                 _G.ClassicSpeedConnection = nil
             end
+            if _G.L2BeganConnection then
+                _G.L2BeganConnection:Disconnect()
+                _G.L2BeganConnection = nil
+            end
+            if _G.L2EndedConnection then
+                _G.L2EndedConnection:Disconnect()
+                _G.L2EndedConnection = nil
+            end
             return
         end
     else
@@ -35,8 +58,8 @@ _G.ClassicSpeedConnection = runService.Heartbeat:Connect(function(deltaTime)
 
     if not root or not humanoid then return end
 
-    -- التحقق من ضغط زر L أو زر L2 للتفعيل
-    local isLPressed = userInputService:IsKeyDown(Enum.KeyCode.L) or userInputService:IsKeyDown(Enum.KeyCode.ButtonL2)
+    -- التحقق من ضغط زر L أو التعليق على L2 للتفعيل
+    local isLPressed = userInputService:IsKeyDown(Enum.KeyCode.L) or isL2Held or userInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonL2)
 
     if isLPressed then
         if humanoid.MoveDirection.Magnitude > 0 then
